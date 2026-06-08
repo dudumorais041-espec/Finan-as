@@ -204,6 +204,19 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 .nav-ico{font-size:21px;opacity:.28;transition:.2s}.nav-lbl{font-size:8px;text-transform:uppercase;letter-spacing:.7px;color:#B0BAC9;font-weight:700;transition:.2s}
 .nav-btn.on .nav-ico{opacity:1}.nav-btn.on .nav-lbl{color:var(--purple)}
 .nav-badge{position:absolute;top:2px;right:calc(50% - 18px);background:var(--red);color:#fff;border-radius:99px;font-size:9px;font-weight:700;padding:1px 5px;min-width:16px;text-align:center}
+
+/* CARD DETAIL */
+.detail-header{display:flex;align-items:center;gap:12px;padding:14px 13px;background:var(--white);border-bottom:1px solid var(--border);margin-bottom:10px}
+.back-btn{background:none;border:none;cursor:pointer;font-size:22px;color:var(--t2);padding:4px;flex-shrink:0}
+.detail-title{font-size:16px;font-weight:700;flex:1}
+.card-hero-box{background:linear-gradient(135deg,var(--purple),#a29bfe);border-radius:16px;padding:18px;margin-bottom:10px;color:#fff}
+.card-hero-name{font-size:18px;font-weight:800;margin-bottom:4px}
+.card-hero-total{font-size:28px;font-weight:800;margin:8px 0}
+.card-hero-lbl{font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.9px}
+.card-fatura-inp{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:11px;padding:10px 13px;font-size:15px;color:#fff;width:100%;margin-top:10px;outline:none}
+.card-fatura-inp::placeholder{color:rgba(255,255,255,.6)}
+.bill-hero-box{background:linear-gradient(135deg,var(--orange),#f8c366);border-radius:16px;padding:18px;margin-bottom:10px;color:#fff}
+.detail-empty{text-align:center;padding:20px;color:#B0BAC9;font-size:12px}
 </style>
 </head>
 <body>
@@ -293,6 +306,7 @@ const S={
   newParc:{desc:'',amount:'',cardId:'',cat:'Outros',endMonth:nowD.getMonth(),endYear:nowD.getFullYear()},
   expForm:{desc:'',amount:'',cat:'Alimentação',cardId:''},
   gastosSeg:0,// 0=parcelas, 1=avulso
+  viewCard:null,viewBill:null,
   chatInput:'',chatLoading:false,
   delMode:null,delAction:null,delPin:'',delShake:false,
 };
@@ -373,7 +387,7 @@ function parseChat(text){
   if(/olá|oi |bom dia|boa tarde|boa noite/i.test(text)) return {tipo:'conversa',resposta:`Oi! 😊 Me conta o que comprou!\n\nExemplos:\n"comprei 150 no Nubank"\n"44,45 tênis Itaú até agosto"\n"saldo disponível?"`};
 
   // Detect installment pattern: amount + desc + card + "até MÊS"
-  const mEndMonth=text.match(/at[eé]\s+(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/i);
+  const mEndMonth=text.match(/(?:at[eé]|vai terminar em?|termina em?|terminar em?)\s+(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/i);
   const valMatch=text.match(/(\d{1,5}(?:[.,]\d{2})?)/);
   const value=valMatch?toN(valMatch[1]):0;
   const isAction=/compr|gast|pagu|fiz|débit|tenho|pago/i.test(text)||value>0;
@@ -451,22 +465,30 @@ function render(){
     // Summary box
     const sumBox=`<div class="summary-box"><div class="sum-title">💰 Resumo de ${MONTHS[S.monthIdx]}</div><div class="sum-row"><span>💼 Salário</span><span>${mask(fmt(S.salary))}</span></div><div class="sum-row"><span>💳 Cartões</span><span style="color:#FFD9D9">-${fmt(totalCards())}</span></div><div class="sum-row"><span>📌 Contas fixas</span><span style="color:#FFD9D9">-${fmt(totalBills())}</span></div><div class="sum-row"><span>📋 Parcelas (${ap.length})</span><span style="color:#FFD9D9">-${fmt(totalParcelasF())}</span></div><div class="sum-row"><span>🛒 Gastos avulsos</span><span style="color:#FFD9D9">-${fmt(totalExpF())}</span></div><hr class="sum-divider"><div class="sum-total"><span>${r>=0?'✅ Disponível':'⚠️ Déficit'}</span><span>${mask(fmt(Math.abs(r)))}</span></div></div>`;
     let preview='';
-    if(ap.length){preview+=`<div class="stitle">Parcelas ativas</div>`;ap.forEach(p=>{const card=activeCards().find(c=>c.id==p.cardId);preview+=`<div class="parcela-item"><div class="parc-dot"></div><div class="parc-info"><div class="parc-desc">${esc(p.desc)}</div><div class="parc-meta">${card?esc(card.name)+' · ':''} até ${MONTHS_SHORT[p.endMonth]}/${p.endYear}</div></div><div class="parc-val">-${fmt(p.amount)}/mês</div></div>`;});}
-    if(hb.length){preview+=`<div class="stitle">Contas Fixas</div>`;hb.forEach(b=>{preview+=`<div class="bill-item"><div class="bico">${b.icon}</div><div class="bname">${esc(b.name)}</div><div style="text-align:right"><div style="font-size:10px;color:var(--t2)">mensal</div><div style="font-size:13px;font-weight:600">${fmt(b.amount)}</div></div></div>`;});}
+    if(ap.length){preview+=`<div class="stitle">Parcelas ativas</div>`;ap.forEach(p=>{const card=activeCards().find(c=>c.id==p.cardId);preview+=`<div class="parcela-item" onclick="if(p.cardId){S.tab='cards';S.viewCard=p.cardId;render();}" style="${p.cardId?'cursor:pointer':''}""><div class="parc-dot"></div><div class="parc-info"><div class="parc-desc">${esc(p.desc)}</div><div class="parc-meta">${card?esc(card.name)+' · ':''} até ${MONTHS_SHORT[p.endMonth]}/${p.endYear}</div></div><div class="parc-val">-${fmt(p.amount)}/mês</div>${p.cardId?'<div style="color:var(--t2);font-size:18px">›</div>':''}</div>`;});}
+    if(hb.length){preview+=`<div class="stitle">Contas Fixas</div>`;hb.forEach(b=>{preview+=`<div class="bill-item" onclick="S.tab='cards';S.viewBill='${b.id}';render()" style="cursor:pointer"><div class="bico">${b.icon}</div><div class="bname">${esc(b.name)}</div><div style="text-align:right"><div style="font-size:10px;color:var(--t2)">mensal</div><div style="font-size:13px;font-weight:600">${fmt(b.amount)}</div></div><div style="color:var(--t2);font-size:18px;margin-left:4px">›</div></div>`;});}
     page=`<div class="hero"><div class="saldo-row"><div class="saldo-ico">💰</div><div class="saldo-info"><div class="saldo-lbl">saldo atual</div><div class="saldo-val" style="color:${r>=0?'var(--t1)':'var(--red)'}"> ${mask(fmt(r))}</div></div><button class="eye-btn" onclick="S.hideBalance=!S.hideBalance;render()">${S.hideBalance?'🙈':'👁'}</button></div><div class="sg"><div class="sc"><div class="si si-g">💵</div><div><div class="slb">receitas</div><div class="sv sv-g"> ${mask(fmt(S.salary))}</div></div></div><div class="sc"><div class="si si-r">💸</div><div><div class="slb">despesas</div><div class="sv sv-r"> ${mask(fmt(tm))}</div></div></div><div class="sc"><div class="si si-b">📋</div><div><div class="slb">parcelas (${ap.length})</div><div class="sv sv-b"> ${mask(fmt(totalParcelasF()))}</div></div></div><div class="sc"><div class="si si-o">📌</div><div><div class="slb">contas fixas</div><div class="sv sv-o"> ${mask(fmt(totalBills()))}</div></div></div></div><label style="font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:.9px;margin-bottom:5px;display:block">💼 Meu salário mensal</label><input class="sal-inp" type="number" inputmode="decimal" placeholder="Digite seu salário..." value="${esc(S.salary)}" oninput="S.salary=this.value;save()"></div><div class="scroll">${pinOk}${sumBox}${preview}</div>`;
   }
 
   // ── CONTAS ──
   else if(t==='cards'){
+    if(S.viewCard)return document.getElementById('app').innerHTML=`${header}<div class="page">${renderCardDetail(S.viewCard)}</div><nav class="nav">${navHtml}</nav>`,undefined;
+    if(S.viewBill)return document.getElementById('app').innerHTML=`${header}<div class="page">${renderBillDetail(S.viewBill)}</div><nav class="nav">${navHtml}</nav>`,undefined;
+    // else show normal list
     const catOpts2=ICON_OPTS.map(ic=>`<div class="icon-opt${S.newBill.icon===ic?' sel':''}" onclick="selectBillIcon('${ic}')">${ic}</div>`).join('');
     let h=`<div class="sec-head"><div class="stitle">Cartões de Crédito</div><button class="add-pill" onclick="toggleAddCard()">＋ Novo</button></div>`;
     h+=`<div class="total-bar"><span class="total-bar-l">Total das faturas</span><span class="total-bar-v" style="color:var(--purple)">${fmt(totalCards())}</span></div>`;
     if(S.showAddCard)h+=`<div class="add-form"><label class="flabel">Nome do cartão</label><input class="finp" id="ncN" placeholder="Ex: Sicredi, C6..."><label class="flabel">Fatura atual (R$)</label><input class="finp" id="ncB" type="number" inputmode="decimal" placeholder="0,00"><button class="btn-primary" onclick="addCustomCard()">✓ Adicionar</button><button class="btn-secondary" onclick="S.showAddCard=false;render()">Cancelar</button></div>`;
-    S.cards.forEach(c=>{if(S.removingCardId===c.id)h+=`<div class="confirm-box"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${brandLogo(c.brand||'custom',c.name,36)}<div><div class="confirm-title">Encerrar ${esc(c.name)}?</div><div class="confirm-sub">Requer PIN.</div></div></div><div class="confirm-row"><button class="btn-cancel" onclick="S.removingCardId=null;render()">Cancelar</button><button class="btn-danger" onclick="doRemoveCard('${c.id}')">🗑 Encerrar</button></div></div>`;else h+=`<div class="card-item">${brandLogo(c.brand||'custom',c.name,44)}<div class="cinfo"><div class="cname">${esc(c.name)}</div><div class="csub">${c.brand==='custom'?'Personalizado':'Cartão de crédito'}</div></div><input class="cbill-inp" type="number" inputmode="decimal" placeholder="Fatura R$" value="${esc(c.bill)}" onchange="updateCardBill('${c.id}',this.value)" oninput="updateCardBill('${c.id}',this.value)"><button class="icon-btn del-icon" onclick="S.removingCardId='${c.id}';render()">🗑</button></div>`;});
+    S.cards.forEach(c=>{if(S.removingCardId===c.id)h+=`<div class="confirm-box"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${brandLogo(c.brand||'custom',c.name,36)}<div><div class="confirm-title">Encerrar ${esc(c.name)}?</div><div class="confirm-sub">Requer PIN.</div></div></div><div class="confirm-row"><button class="btn-cancel" onclick="S.removingCardId=null;render()">Cancelar</button><button class="btn-danger" onclick="doRemoveCard('${c.id}')">🗑 Encerrar</button></div></div>`;else {
+        const ap2=activeParcelas().filter(p=>p.cardId==c.id);
+        const ex2=filteredExp().filter(e=>e.cardId==c.id);
+        const ct=cardTotal(c.id);
+        h+=`<div class="card-item" onclick="S.viewCard='${c.id}';render()" style="cursor:pointer">${brandLogo(c.brand||'custom',c.name,44)}<div class="cinfo"><div class="cname">${esc(c.name)}</div><div class="csub">${ap2.length?`${ap2.length} parcela${ap2.length>1?'s':''} · `:''}${ex2.length?`${ex2.length} gasto${ex2.length>1?'s':''} · `:''} ${ct>0?fmt(ct):'Fatura não definida'}</div></div><div style="color:var(--t2);font-size:18px;flex-shrink:0">›</div></div>`;
+      }});
     h+=`<div class="sec-head"><div class="stitle">Contas Fixas</div><button class="add-pill gn" onclick="toggleAddBill()">＋ Nova</button></div>`;
     h+=`<div class="total-bar"><span class="total-bar-l">Total mensal</span><span class="total-bar-v" style="color:var(--orange)">${fmt(totalBills())}</span></div>`;
     if(S.showAddBill)h+=`<div class="add-form gn"><label class="flabel">Nome da conta</label><input class="finp" id="nbN" placeholder="Ex: Academia, Aluguel..."><label class="flabel">Ícone</label><div class="icon-grid">${catOpts2}</div><label class="flabel">Valor mensal (R$)</label><input class="finp" id="nbA" type="number" inputmode="decimal" placeholder="0,00"><button class="btn-primary gn" onclick="addCustomBill()">✓ Adicionar</button><button class="btn-secondary" onclick="S.showAddBill=false;render()">Cancelar</button></div>`;
-    S.bills.forEach(b=>{if(S.removingBillId===b.id)h+=`<div class="confirm-box"><div style="display:flex;gap:10px;margin-bottom:8px"><div style="font-size:28px">${b.icon}</div><div><div class="confirm-title">Remover "${esc(b.name)}"?</div><div class="confirm-sub">Requer PIN.</div></div></div><div class="confirm-row"><button class="btn-cancel" onclick="S.removingBillId=null;render()">Cancelar</button><button class="btn-danger" onclick="doRemoveBill('${b.id}')">🗑 Remover</button></div></div>`;else h+=`<div class="bill-item"><div class="bico">${b.icon}</div><div class="bname">${esc(b.name)}${b.custom?'<span class="badge badge-p"> CUSTOM</span>':''}${b.id==='emp_clt'?'<span class="badge badge-o"> CONSIG</span>':''}</div><input class="bill-inp" type="number" inputmode="decimal" placeholder="R$ 0,00" value="${esc(b.amount)}" onchange="updateBill('${b.id}',this.value)" oninput="updateBill('${b.id}',this.value)"><button class="icon-btn del-icon" onclick="S.removingBillId='${b.id}';render()">🗑</button></div>`;});
+    S.bills.forEach(b=>{if(S.removingBillId===b.id)h+=`<div class="confirm-box"><div style="display:flex;gap:10px;margin-bottom:8px"><div style="font-size:28px">${b.icon}</div><div><div class="confirm-title">Remover "${esc(b.name)}"?</div><div class="confirm-sub">Requer PIN.</div></div></div><div class="confirm-row"><button class="btn-cancel" onclick="S.removingBillId=null;render()">Cancelar</button><button class="btn-danger" onclick="doRemoveBill('${b.id}')">🗑 Remover</button></div></div>`;else h+=`<div class="bill-item" onclick="S.viewBill='${b.id}';render()" style="cursor:pointer"><div class="bico">${b.icon}</div><div class="bname">${esc(b.name)}${b.custom?'<span class="badge badge-p"> CUSTOM</span>':''}${b.id==='emp_clt'?'<span class="badge badge-o"> CONSIG</span>':''}</div><input class="bill-inp" type="number" inputmode="decimal" placeholder="R$ 0,00" value="${esc(b.amount)}" onchange="updateBill('${b.id}',this.value)" oninput="updateBill('${b.id}',this.value)"><button class="icon-btn del-icon" onclick="S.removingBillId='${b.id}';render()">🗑</button></div>`;});
     page=`<div class="scroll">${h}</div>`;
   }
 
@@ -530,6 +552,60 @@ function render(){
   const header=hdr?`<div class="hdr"><div class="hdr-top"><div><div class="hdr-name">Dudu 👋</div><div class="hdr-sub"><span class="sync-dot ${S.syncStatus}" id="syncDot"></span><span id="syncLbl">${syncLabels[S.syncStatus]||''}</span></div></div><div class="hdr-av" onclick="lockApp()">🔒</div></div><div class="mrow"><button class="mnav" onclick="prevMonth()">‹</button><div style="flex:1;text-align:center"><div class="mlbl">resumo de <strong>${MONTHS[S.monthIdx]} ${S.yearIdx}</strong></div></div><button class="mnav" onclick="nextMonth()">›</button></div></div>`:'';
   document.getElementById('app').innerHTML=`${header}<div class="page">${page}</div><nav class="nav">${navHtml}</nav>`;
   if(t==='chat'){setTimeout(()=>document.getElementById('chatEnd')?.scrollIntoView({behavior:'smooth'}),80);const ci=document.getElementById('chatInp');if(ci){ci.value=S.chatInput;autoResize(ci);}}
+}
+
+
+// ═══ CARD / BILL DETAIL ═══
+function cardTotal(cardId){
+  const ap=activeParcelas().filter(p=>p.cardId==cardId);
+  const ex=filteredExp().filter(e=>e.cardId==cardId);
+  const c=S.cards.find(x=>x.id==cardId)||{};
+  return toN(c.bill)+ap.reduce((s,p)=>s+toN(p.amount),0)+ex.reduce((s,e)=>s+toN(e.amount),0);
+}
+
+function renderCardDetail(cardId){
+  const c=S.cards.find(x=>x.id==cardId);
+  if(!c)return'';
+  const ap=activeParcelas().filter(p=>p.cardId==cardId);
+  const ex=filteredExp().filter(e=>e.cardId==cardId);
+  const total=toN(c.bill)+ap.reduce((s,p)=>s+toN(p.amount),0)+ex.reduce((s,e)=>s+toN(e.amount),0);
+  
+  let parcList=ap.length?ap.map(p=>`<div class="parcela-item"><div class="parc-dot"></div><div class="parc-info"><div class="parc-desc">${esc(p.desc)}</div><div class="parc-meta">até ${MONTHS_SHORT[p.endMonth]}/${p.endYear}</div></div><div class="parc-val">-${fmt(p.amount)}/mês</div><button class="icon-btn del-icon" onclick="requirePin(()=>{S.parcelas=S.parcelas.filter(x=>x.id!='${p.id}');save();render();})">🗑</button></div>`).join(''):`<div class="detail-empty">Nenhuma parcela ativa</div>`;
+  let expList=ex.length?ex.map(e=>`<div class="exp-item"><div class="edot${e.fromChat?' chat':''}"></div><div class="einfo"><div class="edesc">${esc(e.desc)}</div><div class="emeta">${esc(e.cat)} · ${e.date}</div></div><div class="eval">-${fmt(e.amount)}</div><button class="edel" onclick="requirePin(()=>{S.expenses=S.expenses.filter(x=>x.id!='${e.id}');save();render();})">🗑</button></div>`).join(''):`<div class="detail-empty">Nenhum gasto avulso</div>`;
+  
+  return `<div class="detail-header"><button class="back-btn" onclick="S.viewCard=null;render()">←</button><div class="detail-title">${esc(c.name)}</div>${brandLogo(c.brand||'custom',c.name,36)}</div>
+  <div class="scroll">
+    <div class="card-hero-box">
+      <div class="card-hero-lbl">Total de ${MONTHS[S.monthIdx]}</div>
+      <div class="card-hero-total">${fmt(total)}</div>
+      <div style="font-size:12px;opacity:.85">Fatura + Parcelas (${ap.length}) + Avulsos (${ex.length})</div>
+      <input class="card-fatura-inp" type="number" inputmode="decimal" placeholder="Valor da fatura R$" value="${esc(c.bill)}" onchange="updateCardBill('${c.id}',this.value)" oninput="updateCardBill('${c.id}',this.value)">
+    </div>
+    <div class="stitle">📋 Parcelas ativas (${ap.length})</div>
+    <div class="total-bar"><span class="total-bar-l">Total parcelas</span><span class="total-bar-v" style="color:#0984E3">${fmt(ap.reduce((s,p)=>s+toN(p.amount),0))}</span></div>
+    ${parcList}
+    <div class="stitle">🛒 Gastos avulsos (${ex.length})</div>
+    <div class="total-bar"><span class="total-bar-l">Total avulsos</span><span class="total-bar-v" style="color:var(--red)">${fmt(ex.reduce((s,e)=>s+toN(e.amount),0))}</span></div>
+    ${expList}
+  </div>`;
+}
+
+function renderBillDetail(billId){
+  const b=S.bills.find(x=>x.id==billId);
+  if(!b)return'';
+  return `<div class="detail-header"><button class="back-btn" onclick="S.viewBill=null;render()">←</button><div class="detail-title">${esc(b.name)}</div><div style="font-size:28px">${b.icon}</div></div>
+  <div class="scroll">
+    <div class="bill-hero-box">
+      <div class="card-hero-lbl">Valor mensal</div>
+      <div class="card-hero-total">${fmt(b.amount)||'Não definido'}</div>
+      <input class="card-fatura-inp" type="number" inputmode="decimal" placeholder="R$ 0,00" value="${esc(b.amount)}" onchange="updateBill('${b.id}',this.value)" oninput="updateBill('${b.id}',this.value)">
+    </div>
+    <div style="background:var(--white);border-radius:14px;padding:14px;margin-bottom:8px">
+      <div style="font-size:13px;color:var(--t2);margin-bottom:8px;text-transform:uppercase;font-size:10px;letter-spacing:.9px;font-weight:700">Projeção anual</div>
+      <div style="font-size:22px;font-weight:800;color:var(--t1)">${fmt(toN(b.amount)*12)}</div>
+      <div style="font-size:11px;color:var(--t2);margin-top:4px">${toN(b.amount)?fmt(toN(b.amount))+'/mês × 12 meses':'Defina o valor acima'}</div>
+    </div>
+  </div>`;
 }
 
 // ═══ ACTIONS ═══
